@@ -54,6 +54,10 @@ class SyncSupportKnowledge extends Command
                 self::topics($document['topics'] ?? [], $index));
             $this->components->info($key.' indexed at revision '.$document['revision'].'.');
         }
+        // Only after every listed document was indexed: a failed put above never retracts anything.
+        foreach ($client->retain($assistant, $product, array_keys($documents)) as $removed) {
+            $this->components->info($removed.' retracted: no longer in the manifest.');
+        }
 
         return self::SUCCESS;
     }

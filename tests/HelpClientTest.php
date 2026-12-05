@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Cbox\AiAssistant\Connector\Tests;
 
+use Cbox\AiAssistant\Connector\Embedded\EmbeddedException;
 use Cbox\AiAssistant\Connector\Facades\AiAssistant;
 use Cbox\AiAssistant\Connector\Help\HelpArticle;
 use Cbox\AiAssistant\Connector\Help\HelpClient;
@@ -244,6 +245,45 @@ final class HelpClientTest extends TestCase
         app(KnowledgeClient::class)->put('support', 'prod', 'vat', 'VAT', 'Text', 'https://billing.test/v', 1);
         Http::assertSent(fn (Request $r): bool => str_ends_with($r->url(), '/knowledge/refunds') && $r['topics'] === [['topic' => 'invoices.index', 'position' => 1]]);
         Http::assertSent(fn (Request $r): bool => str_ends_with($r->url(), '/knowledge/vat') && ! isset($r['topics']));
+    }
+
+    public function test_sync_retracts_unlisted_documents_only_after_every_put_succeeded(): void
+    {
+        $root = resource_path('assistant');
+        @mkdir($root, 0777, true);
+        file_put_contents($root.'/refunds.md', 'Refunds text');
+        file_put_contents($root.'/vat.md', 'VAT text');
+        file_put_contents($root.'/manifest.php', "<?php return ['refunds' => ['file' => 'refunds.md', 'title' => 'Refunds', 'path' => '/help/refunds', 'revision' => 1], 'vat' => ['file' => 'vat.md', 'title' => 'VAT', 'path' => '/help/vat', 'revision' => 1]];");
+        config(['ai-assistant-connector.api_key' => 'key', 'ai-assistant-connector.support.assistant' => 'support', 'ai-assistant-connector.support.product' => 'prod']);
+
+        try {
+            $failPuts = false;
+            Http::fake(function (Request $r) use (&$failPuts) {
+                if (str_ends_with($r->url(), '/assistants/support/knowledge')) {
+                    return Http::response(['data' => ['removed' => ['old-guide']]]);
+                }
+
+                return $failPuts ? Http::response(['message' => 'Stale knowledge revision.'], 409) : Http::response(['data' => ['status' => 'indexed']]);
+            });
+            $this->artisan('assistant:sync-support')->expectsOutputToContain('old-guide retracted')->assertSuccessful();
+            Http::assertSentInOrder([
+                fn (Request $r): bool => str_ends_with($r->url(), '/knowledge/refunds'),
+                fn (Request $r): bool => str_ends_with($r->url(), '/knowledge/vat'),
+                fn (Request $r): bool => str_ends_with($r->url(), '/assistants/support/knowledge') && $r['product_id'] === 'prod' && $r['keys'] === ['refunds', 'vat'],
+            ]);
+
+            // A failed document stops the sync before anything is retracted.
+            $failPuts = true;
+            try {
+                $this->artisan('assistant:sync-support')->run();
+                self::fail('Expected the failed put to stop the sync.');
+            } catch (EmbeddedException) {
+                self::assertCount(1, Http::recorded(fn (Request $r): bool => str_ends_with($r->url(), '/assistants/support/knowledge')));
+            }
+        } finally {
+            array_map('unlink', glob($root.'/*'));
+            @rmdir($root);
+        }
     }
 
     public function test_the_http_client_is_the_default_binding(): void

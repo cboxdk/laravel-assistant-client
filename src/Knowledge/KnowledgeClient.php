@@ -53,4 +53,28 @@ readonly class KnowledgeClient
             throw new EmbeddedException('Knowledge sync failed with status '.$response->status().'.');
         }
     }
+
+    /**
+     * Retract the product's documents that the manifest no longer lists, so a removed guide stops answering.
+     *
+     * @param  non-empty-list<string>  $keys  every document key in the current manifest
+     * @return list<string> the retracted keys
+     */
+    public function retain(string $assistant, string $product, array $keys): array
+    {
+        $response = Http::withToken(Configuration::string($this->config, 'ai-assistant-connector.api_key'))
+            ->acceptJson()->connectTimeout(10)->timeout(120)
+            ->retry(3, 10000, when: fn (?Throwable $exception): bool => $exception instanceof ConnectionException
+                || ($exception instanceof RequestException && $exception->response->serverError()), throw: false)
+            ->put(rtrim(Configuration::string($this->config, 'ai-assistant-connector.platform.url'), '/').'/api/v1/assistants/'.rawurlencode($assistant).'/knowledge', [
+                'product_id' => $product, 'keys' => $keys,
+            ]);
+
+        $removed = $response->json('data.removed');
+        if ($response->failed() || ! is_array($removed)) {
+            throw new EmbeddedException('Knowledge retraction failed with status '.$response->status().'.');
+        }
+
+        return array_values(array_map(static fn (mixed $key): string => is_scalar($key) ? (string) $key : '', $removed));
+    }
 }
