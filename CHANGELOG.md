@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.7 — 2026-12-05
+
+- `assistant:sync-support` retracts guides the manifest no longer lists. After every listed document was indexed, it sends the manifest's keys with `KnowledgeClient::retain()`, and Cbox Assistant removes that product's other documents. A failed document stops the sync before anything is retracted, and Assistant refuses an empty key list.
+- Each service needs its own support product (`AI_ASSISTANT_SUPPORT_PRODUCT`): two services sharing one would retract each other's guides.
+- Needs Cbox Assistant's `PUT /api/v1/assistants/{assistant}/knowledge` (cbox-assistant #104); an older Assistant answers 404 and the sync fails.
+- laravel/framework 13.45.0 in the lock file for the 2026-12-03 advisories.
+
 ## 0.2.6 — 2026-11-26
 
 - The chat starts in the language the host names. `SupportSession::forUser(..., locale: 'da')` now also returns it as `locale`, and `<cbox-support>` uses it for the chat (the frame's `?locale=` and the identity message) instead of the page's `lang`. The session refresh each minute reloads an open chat when the language changes; its conversation stays. The launcher's own labels keep the page's language. A host that names no language gets `locale: null` and nothing changes.
