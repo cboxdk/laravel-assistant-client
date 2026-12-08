@@ -18,10 +18,12 @@ final class SupportGuideTest extends TestCase
             'start' => ['file' => 'start.md', 'title' => 'Getting started', 'locale' => 'en'],
             'escape' => ['file' => '../private.md', 'title' => 'Private'],
         ], true).';');
-        file_put_contents($root.'/assistant/start.md', '# Getting started'."\n\n".'<script>unsafe()</script>');
+        file_put_contents($root.'/assistant/start.md', '# Getting started'."\n\n".'<script>unsafe()</script>'."\n\n| Plan | Seats |\n| --- | --- |\n| Team | 5 |\n");
         file_put_contents($root.'/private.md', 'PRIVATE');
         try {
-            $this->get('/ai-assistant/guides/start')->assertOk()->assertSee('Getting started')->assertDontSee('<script>', false);
+            $this->get('/ai-assistant/guides/start')->assertOk()->assertSee('Getting started')->assertDontSee('<script>', false)
+                // A table scrolls in its own frame, which a keyboard can reach.
+                ->assertSee('<div class="table" tabindex="0" role="region" aria-label="Getting started"><table>', false);
             $this->get('/ai-assistant/guides/escape')->assertNotFound();
             $this->get('/ai-assistant/guides/unknown')->assertNotFound();
             $this->get('/ai-assistant/support.css')->assertOk()->assertHeader('Content-Type', 'text/css; charset=utf-8');
