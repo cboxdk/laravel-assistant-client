@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The guide page (`/ai-assistant/guides/{key}`) is styled for reading: tables with rules and a header row, inline code and code blocks, lists, quotes and links in the Cbox palette, light or dark by the device. A table scrolls in its own frame (`.table`, reachable by keyboard), so a wide one never widens the page on a phone.
+
 ## 0.2.7 — 2026-12-05
 
 - `assistant:sync-support` retracts guides the manifest no longer lists. After every listed document was indexed, it sends the manifest's keys with `KnowledgeClient::retain()`, and Cbox Assistant removes that product's other documents. A failed document stops the sync before anything is retracted, and Assistant refuses an empty key list.

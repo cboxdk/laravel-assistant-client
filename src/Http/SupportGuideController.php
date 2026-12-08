@@ -34,9 +34,16 @@ class SupportGuideController
             }
         }
 
+        $title = is_string($document['title'] ?? null) ? $document['title'] : '';
+
         return response()->view('assistant-connector::guide', [
-            'title' => $document['title'], 'locale' => $document['locale'] ?? 'en',
-            'html' => Str::markdown((string) file_get_contents($file), ['html_input' => 'strip', 'allow_unsafe_links' => false]),
+            'title' => $title, 'locale' => $document['locale'] ?? 'en',
+            // A table scrolls in its own frame, so a wide one never widens the page on a phone.
+            'html' => str_replace(
+                ['<table>', '</table>'],
+                ['<div class="table" tabindex="0" role="region" aria-label="'.e($title).'"><table>', '</table></div>'],
+                Str::markdown((string) file_get_contents($file), ['html_input' => 'strip', 'allow_unsafe_links' => false]),
+            ),
         ])->header('Vary', 'Accept-Language');
     }
 
