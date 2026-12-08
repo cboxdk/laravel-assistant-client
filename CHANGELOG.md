@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.8 — 2026-12-08
 
 - The guide page (`/ai-assistant/guides/{key}`) is styled for reading: tables with rules and a header row, inline code and code blocks, lists, quotes and links in the Cbox palette, light or dark by the device. A table scrolls in its own frame (`.table`, reachable by keyboard), so a wide one never widens the page on a phone.
 
